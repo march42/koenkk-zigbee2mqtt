@@ -19,6 +19,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 #       built artifact (./dist directory) from previous GitHub runner stages.  Omitting devDependencies here
 #       saves storage as this node_modules/ is being copied straight to the release stage later.
 RUN --mount=type=cache,id=pnpm-store,target=/tmp/pnpm-store \
+    dos2unix package.json pnpm-lock.yaml pnpm-workspace.yaml && \
     apk add --no-cache make gcc g++ python3 linux-headers npm jq && \
     npm install -g $(jq -r '.packageManager' package.json) && \
     pnpm config set store-dir /tmp/pnpm-store && \
@@ -47,7 +48,8 @@ COPY dist ./dist
 COPY package.json LICENSE index.js data/configuration.example.yaml ./
 
 COPY docker/docker-entrypoint.sh /usr/local/bin/
-RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+RUN dos2unix package.json LICENSE index.js data/configuration.example.yaml /usr/local/bin/docker-entrypoint.sh && \
+    chmod +x /usr/local/bin/docker-entrypoint.sh
 
 RUN mkdir /app/data
 
@@ -57,5 +59,5 @@ RUN echo "$COMMIT" > dist/.hash
 # Expose the default frontend port (see lib/util/settings.ts defaults.frontend.port)
 EXPOSE 8080
 
-ENTRYPOINT ["docker-entrypoint.sh"]
-CMD [ "/sbin/tini", "--", "node", "index.js"]
+ENTRYPOINT ["/sbin/tini", "--", "/usr/local/bin/docker-entrypoint.sh"]
+CMD ["node", "index.js"]
